@@ -68,7 +68,8 @@ Findings:
    punctuation.
 6. **Trelis fails in a long mixed session without a reset.** The test plays zh, de, pl and en clips in
    turn. From about 1.3 minutes, some pl clips gave unrelated German text. After about 2.2 minutes,
-   32 of 52 clips gave no text. One session per clip does not show this silence.
+   32 of the 41 remaining clips gave no text. One session per clip does not show this silence. But a
+   wrong language also occurs there: at least 5 of 225 clips have all or part of the text in one.
    A German session of 10.7 minutes gave text to the end. Its FLEURS error fell from 12.4 to 10.3, and
    its VoxPopuli error rose from 10.9 to 18.0. The p95 compute time of a chunk rose from 257 ms to
    436 ms, near the 480 ms limit.
