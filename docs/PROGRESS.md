@@ -10,7 +10,7 @@ Living log. Update in the same PR as the work it describes. Newest section on to
 
 **Decision: keep Nemotron 560 ms. Do not add R2T2. Trelis stays a candidate, with three open items (below).**
 
-Both models are fine-tunes of Qwen3-ASR 1.7B and both stream. Trelis is
+Both models stream and both use the Qwen3-ASR architecture. Trelis is
 `Trelis/streaming-transcription-1` (Apache-2.0, 2.35B parameters). R2T2 is Confucius4-R2T2.
 ADR 0061 applies: only the auto-language scores choose a model. The forced room is a diagnostic.
 
@@ -46,44 +46,56 @@ between two engines is not only the model.
 | Nemotron 560 ms | 0.10 (mean) | 1.6 GB |
 | Trelis BF16 | 0.22–0.35 (range over the sets) | 4.1 GB |
 | Trelis 8-bit | 0.14–0.22 | 2.5 GB |
-| R2T2 Q8_0 | 0.99–2.14 (forced room) | not measured |
+| R2T2 Q8_0 | 0.99–1.14 | not measured |
+
+The Nemotron memory is the whole process. The Trelis memory is the MLX active memory only.
 
 Findings:
 
 1. **R2T2 translates into English in the auto room.** It wrote English for 22 of 25 VoxPopuli pl clips
    and for 13 of 25 de clips. A transcript in the wrong language is not usable in a zh/de/pl meeting.
-2. **R2T2 does not keep up in real time** on this Mac with this runtime.
-3. **R2T2 is accurate when its language is forced.** AISHELL-4 zh is 10.8, FLEURS zh 9.2, de 4.7 and
-   pl 15.4. ADR 0061 does not permit a forced language, so this result does not change the decision.
+   On 5 other sets it is better than Nemotron.
+2. **R2T2 has no speed margin** on this Mac with this runtime. Single clips run at about real time.
+   A mixed session of 3 minutes took 7.1 minutes (RTF 2.4), and all its text was English.
+3. **R2T2 has its best zh, de and pl scores with a forced language** (diagnostic only). AISHELL-4 zh is
+   10.8, FLEURS zh 9.2, de 4.7 and pl 15.4. ADR 0061 does not permit a forced language.
 4. **Trelis is better than Nemotron on 3 of 9 sets and measurably worse on none.** The 3 sets are
    FLEURS en, VoxPopuli pl and AISHELL-4 zh.
-5. **Trelis drops whole Chinese characters.** On 100 other FLEURS clips it lost 11.5 % of the
-   characters and misheard 4.5 %. At a checked gap, the model gave 0.98 probability to "wait for the
-   next audio". The loss is in the model, not in the decoding code. Chinese output has almost no
+5. **Trelis drops whole Chinese characters.** On the 25 + 25 zh clips of the auto room it lost 11.0 %
+   of the characters and misheard 8.6 %. On 100 other FLEURS clips in the forced room it lost 12.6 %
+   and misheard 3.6 %. At one checked gap, the model gave 0.98 probability to "wait for the next
+   audio". The cause is thus probably the model, not the decoding code. Chinese output has almost no
    punctuation.
-6. **Trelis goes silent in a long mixed session.** With zh/de/pl/en in turn and no reset, most clips
-   gave no text after about 2.2 minutes. One session per clip does not show this fault. A German
-   session of 10.7 minutes stayed alive, but its VoxPopuli part rose from 10.9 to 18.0.
+6. **Trelis fails in a long mixed session without a reset.** The test plays zh, de, pl and en clips in
+   turn. From about 1.3 minutes, some pl clips gave unrelated German text. After about 2.2 minutes,
+   32 of 52 clips gave no text. One session per clip does not show this silence.
+   A German session of 10.7 minutes gave text to the end. Its FLEURS error fell from 12.4 to 10.3, and
+   its VoxPopuli error rose from 10.9 to 18.0. The p95 compute time of a chunk rose from 257 ms to
+   436 ms, near the 480 ms limit.
 7. **8-bit Trelis keeps the accuracy** (within 0.4 points of BF16). The 4-bit version does not: FLEURS
    de rises to 15.2 and pl to 29.6.
 
 Open items before Trelis can replace Nemotron:
 
-- Test a continuous mixed meeting that resets the Trelis session at each pause.
-- Find a runtime for Windows. MLX runs on Apple hardware only.
+- Test a continuous mixed meeting that resets the Trelis session at each pause. Check for silence and
+  for text in a wrong language.
+- Test Trelis on Windows. This run used MLX on Apple hardware only.
 - Decide if the dropped Chinese characters are acceptable.
 
 Limits:
 
 - Trelis publishes weights and no local streaming code. The MLX code follows the model card. On 100
-  FLEURS clips per language it gives zh 21.3, de 10.5, en 6.2 and pl 28.4. The author gives 20.99,
-  11.25, 5.57 and 24.21. The cause of the pl gap is not known.
+  FLEURS clips per language in the forced room it gives zh 21.3, de 10.5, en 6.2 and pl 28.4. The
+  author gives 20.99, 11.25, 5.57 and 24.21. The clips and the text normalisation can differ. The cause
+  of the pl gap is not known.
 - Each set has 25 clips. A gap of a few points is not reliable.
 - The author reports 11.23 % for conversational zh on internal data. Nobody outside can repeat that test.
-- Voxtral, the hosted Trelis API, Windows and a long Nemotron session are not in this run.
+- The ASCEND code-switching set, Voxtral, the hosted Trelis API, Windows and a long Nemotron session
+  are not in this run.
 
-The weights are at revision `5877b44b1217f7ec982df4780bd64cd96a9dbead`. The scripts, the per-clip texts and the
-report are outside the repository, in `~/kanal-bench/trelis` on the Mac mini.
+The Trelis weights are at revision `5877b44b1217f7ec982df4780bd64cd96a9dbead`. R2T2 ran on audio.cpp
+at commit `4a6b20c`. The scripts, the per-clip texts and the report are outside the repository, in
+`~/kanal-bench/trelis` on the Mac mini. The forced-room report of R2T2 is in `~/kanal-bench/r2t2`.
 
 ---
 
